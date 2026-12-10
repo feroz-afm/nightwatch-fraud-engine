@@ -265,3 +265,21 @@ nightwatch-fraud-engine/
 ├── Procfile
 └── requirements.txt
 ```
+
+## 💻 Run locally
+
+```bash
+git clone https://github.com/feroz-afm/nightwatch-fraud-engine.git
+cd nightwatch-fraud-engine
+pip install -r requirements.txt
+export GEMINI_API_KEY=...        # or OPENAI_API_KEY / ANTHROPIC_API_KEY
+python run.py                    # listens on $PORT (default 8000)
+curl http://localhost:8000/health
+```
+
+Or with Docker:
+
+```bash
+docker build -t nightwatch .
+docker run -p 8000:8000 -e GEMINI_API_KEY=... nightwatch
+```
