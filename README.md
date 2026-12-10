@@ -327,7 +327,7 @@ More detail: [docs/TESTING.md](docs/TESTING.md).
 
 ## 👥 Team
 
-**Team Epoch Zero** · Pundra University of Science & Technology
+**Team Epoch Zero** · Pundra University of Science & Technology and East West University
 
 <table>
   <tr>
@@ -335,22 +335,26 @@ More detail: [docs/TESTING.md](docs/TESTING.md).
       <img src="docs/team/md-feroz-ahmed.jpg" width="140" alt="Md Feroz Ahmed"/><br/>
       <b>Md Feroz Ahmed</b><br/>
       Team Leader<br/>
+      <sub>Pundra University</sub><br/>
       <a href="https://github.com/feroz-afm">@feroz-afm</a>
     </td>
     <td align="center" width="200">
       <img src="docs/team/md-naim-babu.jpg" width="140" alt="Md. Naim Babu"/><br/>
       <b>Md. Naim Babu</b><br/>
-      Team Member
+      Team Member<br/>
+      <sub>Pundra University</sub>
     </td>
     <td align="center" width="200">
       <img src="docs/team/md-toufic-hasan.jpg" width="140" alt="Md Toufic Hasan"/><br/>
       <b>Md Toufic Hasan</b><br/>
-      Team Member
+      Team Member<br/>
+      <sub>Pundra University</sub>
     </td>
     <td align="center" width="200">
       <img src="docs/team/md-rakibul-hasan.jpg" width="140" alt="Md. Rakibul Hasan"/><br/>
       <b>Md. Rakibul Hasan</b><br/>
-      Team Member
+      Team Member<br/>
+      <sub>East West University</sub>
     </td>
   </tr>
 </table>
