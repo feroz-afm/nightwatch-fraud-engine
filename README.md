@@ -298,3 +298,22 @@ docker run -p 8000:8000 -e GEMINI_API_KEY=... nightwatch
 | `PORT` | `8000` | Port to listen on |
 
 The API key is only ever read from the environment. It is never in the code or in this repository.
+
+## ✅ Tests
+
+```bash
+python -m tests.test_scenarios                                  # 19 scenario tests
+python -m tests.replay tests/night0.json                        # Night 0, rules seeded from known_rules.json
+python -m tests.replay tests/night0.json --url https://nightwatch-fraud-engine.onrender.com   # against the live service
+```
+
+| Suite | Result |
+|---|---|
+| Scenario tests (validation, duplicates, payload mismatch, holds and hour capacity, analyst verdicts, insufficient funds, INTERNAL transfers, out-of-order waves, lost events) | **19 / 19** |
+| Night 0 replay, local | **7 / 7** |
+| Night 0 replay, live service (warm) | every answer matches; the 2 English rules compile in about 1.4 s |
+| Rule R-ATO-03 through `/debug/compile` | identical to the official compiled JSON |
+
+Mock tests also covered: model fallback, hedging when the first model hangs, batch compile (one request for 5 rules) and the slow-LLM path (answer at 7 s, then late install).
+
+More detail: [docs/TESTING.md](docs/TESTING.md).
