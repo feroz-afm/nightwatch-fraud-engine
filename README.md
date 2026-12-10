@@ -347,6 +347,11 @@ More detail: [docs/TESTING.md](docs/TESTING.md).
       <b>Md Toufic Hasan</b><br/>
       Team Member
     </td>
+    <td align="center" width="200">
+      <img src="docs/team/md-rakibul-hasan.jpg" width="140" alt="Md. Rakibul Hasan"/><br/>
+      <b>Md. Rakibul Hasan</b><br/>
+      Team Member
+    </td>
   </tr>
 </table>
 
