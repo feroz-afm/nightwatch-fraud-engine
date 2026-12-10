@@ -241,3 +241,27 @@ apply                    → APPROVE debits · HOLD reserves the amount · DECLI
 | 422 | — | A ruleset could not be compiled in time |
 
 Validation lives in `app/validate.py`, with one field table per event type.
+
+## 📁 Project structure
+
+```
+nightwatch-fraud-engine/
+├── app/
+│   ├── main.py        # FastAPI app, sessions, idempotency, ordering queue, ledger, verdicts
+│   ├── compiler.py    # LLM rule compiler: providers, fallback, hedging, batching, cache
+│   ├── prompt.py      # system prompt: keyword table, operators, conventions, examples
+│   ├── features.py    # built-in facts and the 51 features
+│   ├── rules.py       # rule checking and evaluation, combining matched rules
+│   ├── validate.py    # request validation per event type
+│   └── timeutil.py    # Asia/Dhaka timestamps and hour buckets
+├── tests/
+│   ├── replay.py          # replays a night (locally or against a URL)
+│   ├── test_scenarios.py  # 19 scenario tests
+│   ├── night0.json        # Night 0 sample
+│   └── known_rules.json   # official compiled rules, for offline replay
+├── docs/              # architecture notes, testing notes, team photos
+├── run.py             # starts Uvicorn on $PORT, one worker
+├── Dockerfile
+├── Procfile
+└── requirements.txt
+```
