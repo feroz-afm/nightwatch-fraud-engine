@@ -41,3 +41,16 @@ Night Watch is one HTTP service. It takes in the events of many simulated bankin
 15. [Deployment](#-deployment)
 16. [Team](#-team)
 17. [AI tools used](#-ai-tools-used)
+
+## ✨ Highlights
+
+| | Feature | What it means |
+|---|---|---|
+| 🧠 | **LLM rule compiler** | Each English rule text is translated by Gemini into the exact JSON rule (`when` / `then` / `stop`), checked structurally, and cached by hash. |
+| ⚡ | **Never late** | Compiling starts the moment a ruleset arrives. Slow models are hedged by a second model, and the answer always comes inside the time limit. |
+| 🔁 | **Model fallback** | When a model is busy (429/503) or missing (404), the next one in the list is tried, and the busy model is skipped for 60 s. |
+| 📬 | **Exactly-once, in order** | Duplicates get the stored answer, changed payloads get `409 PAYLOAD_MISMATCH`, and out-of-order events wait in a per-night queue. |
+| 💰 | **A real ledger** | Balances, holds, freezes, hourly hold capacity, analyst verdicts, INTERNAL credits and confirmed fraudsters are all tracked per night. |
+| 📊 | **51 features** | Every built-in fact and every feature of the keyword table: counts, sums, maxima, distinct counts and "minutes since". |
+| 🧱 | **Isolated nights** | Every `session_id` has its own state and lock, so many nights run at once without sharing anything. |
+| ✅ | **Tested** | 19 scenario tests plus a replay of Night 0, both locally and against the live service. |
