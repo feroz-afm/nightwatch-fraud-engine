@@ -174,3 +174,21 @@ An LLM is slow, sometimes busy, and sometimes wrong. A bank cannot wait. This is
 | A cold start | On start-up the service **warms the LLM connection**, so the first real request is fast. |
 
 Default Gemini model order: `gemini-2.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-2.0-flash`, `gemini-2.5-flash`, `gemini-flash-latest`.
+
+## 📊 Facts and features
+
+`app/features.py` implements **every built-in fact and all 51 features** of the keyword table. Each feature knows its:
+
+- **event types** (for example `TRANSFER`, `MFS_CASHOUT`, `CARD_TXN`, `BILL_PAY`),
+- **shared key** (`account_id`, `customer_id`, `card_id`, `counterparty.account_id`, …),
+- **window** in minutes, with **both ends included**,
+- whether the **current event counts**.
+
+```python
+"f.out_count_10m":       f_count(OUT_TYPES, "account_id", 10)
+"f.cp_senders_30m":      f_distinct(("TRANSFER",), "counterparty.account_id", 30, include_current=True)
+"f.card_max_120m":       f_max(("CARD_TXN",), "card_id", 120, include_current=True)
+"f.mins_since_sim_swap": f_mins_since(("SIM_SWAP",), "customer_id")
+```
+
+**Missing facts follow the language exactly:** every operator except `is_missing` is false on a missing fact, and booleans are never treated as numbers.
