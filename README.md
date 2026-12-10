@@ -157,3 +157,20 @@ The model answers with strict JSON at temperature 0:
 ```
 
 This is exactly the official compiled answer for that rule.
+
+## 🛡️ Making the LLM safe for a live bank
+
+An LLM is slow, sometimes busy, and sometimes wrong. A bank cannot wait. This is how Night Watch deals with it:
+
+| Problem | What Night Watch does |
+|---|---|
+| A wrong or broken answer | Every compiled rule is **checked structurally** (known facts, valid operators, value types, decisions, reasons). A bad answer is retried. |
+| The same text again | Answers are **cached by the sha256 of the text**, in memory and on disk, so a text is translated once. |
+| Rules arrive late in the queue | Compiling **starts the moment the ruleset arrives**, before its turn in the queue. |
+| Several rules at once | Rules are compiled **in one batch request** (5 s cap), with a **per-rule parallel** fallback. |
+| A slow model | After 2.5 s a **second model is asked in parallel (hedging)**. The first good answer wins. |
+| A busy or missing model | **Model fallback** on 404 / 429 / 500 / 503. A busy model is skipped for 60 s. |
+| The LLM is still not done | The service answers within 7 s. The ruleset is **installed in the background** as soon as it is ready and used for the rest of the night. |
+| A cold start | On start-up the service **warms the LLM connection**, so the first real request is fast. |
+
+Default Gemini model order: `gemini-2.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-2.0-flash`, `gemini-2.5-flash`, `gemini-flash-latest`.
