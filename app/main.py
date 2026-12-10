@@ -54,12 +54,12 @@ def err(status, code):
     return JSONResponse(status_code=status, content={"error": code})
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 async def health():
     return {"status": "ok"}
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def root():
     return {"service": "night-watch", "status": "ok"}
 
