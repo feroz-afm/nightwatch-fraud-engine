@@ -62,6 +62,12 @@ def _check(r):
         raise LLMError(f"LLM HTTP {r.status_code}: {r.text[:400]}")
 
 
+def gemini_models():
+    return [m.strip() for m in os.environ.get(
+        "LLM_MODEL", "gemini-2.5-flash,gemini-2.0-flash,gemini-flash-latest,gemini-2.5-flash-lite,gemini-flash-lite-latest"
+    ).split(",") if m.strip()]
+
+
 def _extract_json(text):
     text = text.strip()
     text = re.sub(r"^```(?:json)?", "", text).strip()
@@ -71,15 +77,13 @@ def _extract_json(text):
     return json.loads(text[start:end + 1])
 
 
-async def _call_llm(rule_text, user=None):
+async def _call_llm(rule_text, user=None, models=None):
     prov = _provider()
     if user is None:
         user = "Text: " + json.dumps(rule_text, ensure_ascii=False) + "\nAnswer:"
     c = _http()
     if prov == "gemini":
-        models = [m.strip() for m in os.environ.get(
-            "LLM_MODEL", "gemini-2.5-flash,gemini-2.0-flash,gemini-flash-latest,gemini-2.5-flash-lite,gemini-flash-lite-latest"
-        ).split(",") if m.strip()]
+        models = models or gemini_models()
         key = os.environ["GEMINI_API_KEY"].strip()
         last = None
         for model in models:
@@ -156,15 +160,46 @@ def _save():
         pass
 
 
+async def _attempt(text, models=None):
+    raw = await _call_llm(text, models=models)
+    return _normalise(_extract_json(raw))
+
+
+HEDGE_AFTER = float(os.environ.get("HEDGE_AFTER", "3.0"))
+
+
 async def _compile_text_uncached(text, deadline):
+    """Ask the LLM; if it has not answered after HEDGE_AFTER seconds, also ask a second model and
+    take whichever valid answer comes first. Retries until the deadline."""
     last = None
-    for attempt in range(3):
-        remaining = deadline - time.monotonic()
-        if remaining < 0.8:
-            break
+    while deadline - time.monotonic() > 0.8:
+        tasks = [asyncio.ensure_future(_attempt(text))]
+        alt = None
+        if _provider() == "gemini":
+            ms = gemini_models()
+            alt = ms[1:] + ms[:1] if len(ms) > 1 else None
         try:
-            raw = await asyncio.wait_for(_call_llm(text), timeout=remaining)
-            return _normalise(_extract_json(raw))
+            pending = set(tasks)
+            hedged = False
+            while pending:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                wait_for = min(remaining, HEDGE_AFTER) if not hedged else remaining
+                done, pending = await asyncio.wait(pending, timeout=wait_for, return_when=asyncio.FIRST_COMPLETED)
+                for d in done:
+                    if d.exception() is None:
+                        for p in pending:
+                            p.cancel()
+                        return d.result()
+                    last = d.exception()
+                if not hedged and alt is not None:
+                    hedged = True
+                    pending.add(asyncio.ensure_future(_attempt(text, models=alt)))
+                elif not done and hedged:
+                    continue
+            for p in pending:
+                p.cancel()
         except Exception as e:  # noqa: BLE001
             last = e
     raise RuntimeError(f"compile failed: {last!r}")
@@ -231,7 +266,7 @@ async def _compile_ruleset(ruleset):
     deadline = time.monotonic() + COMPILE_TIMEOUT
     todo = list(dict.fromkeys(r["text"] for r in enabled
                               if _key(r["text"]) not in _cache and _key(r["text"]) not in _inflight))
-    if len(todo) > 1 and os.environ.get("BATCH_COMPILE", "1") == "1":
+    if len(todo) > 1 and os.environ.get("BATCH_COMPILE", "0") == "1":
         try:
             await _compile_batch(todo, time.monotonic() + min(COMPILE_TIMEOUT, 12.0))
         except Exception:
