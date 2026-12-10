@@ -66,18 +66,22 @@ async def _call_llm(rule_text):
     user = "Text: " + json.dumps(rule_text, ensure_ascii=False) + "\nAnswer:"
     c = _http()
     if prov == "gemini":
-        model = os.environ.get("LLM_MODEL", "gemini-2.5-flash")
+        model = os.environ.get("LLM_MODEL", "gemini-flash-latest")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        gen = {"temperature": 0, "responseMimeType": "application/json"}
         body = {
             "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": user}]}],
-            "generationConfig": {"temperature": 0, "responseMimeType": "application/json",
-                                 "thinkingConfig": {"thinkingBudget": 0}},
+            "generationConfig": dict(gen, thinkingConfig={"thinkingBudget": 0}),
         }
         r = await c.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body)
+        if r.status_code == 400:  # model does not accept a thinking budget: ask again without it
+            body["generationConfig"] = gen
+            r = await c.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body)
         r.raise_for_status()
         data = r.json()
-        return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+        parts = data["candidates"][0]["content"]["parts"]
+        return "".join(p.get("text", "") for p in parts if not p.get("thought"))
     if prov == "openai":
         model = os.environ.get("LLM_MODEL", "gpt-4.1-mini")
         r = await c.post("https://api.openai.com/v1/chat/completions",

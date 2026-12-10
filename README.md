@@ -53,7 +53,7 @@ Environment variables:
 |---|---|
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | key of the LLM used to compile rules (one is enough) |
 | `LLM_PROVIDER` | `gemini`, `openai` or `anthropic` (default: whichever key is set) |
-| `LLM_MODEL` | model name (defaults: `gemini-2.5-flash`, `gpt-4.1-mini`, `claude-sonnet-5-5`) |
+| `LLM_MODEL` | model name (defaults: `gemini-flash-latest`, `gpt-4.1-mini`, `claude-sonnet-5-5`) |
 | `COMPILE_TIMEOUT` | seconds allowed to compile one ruleset (default 6) |
 
 ## Tests
