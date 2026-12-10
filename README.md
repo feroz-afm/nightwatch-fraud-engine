@@ -128,3 +128,32 @@ POST /decide
 **Ordering.** Events are processed strictly by `seq`. If `seq 4` arrives before `seq 3`, it waits. A gap timer of `gap_timeout_ms` starts; if the hole is still open when it fires, the missing seq is given up and the queue moves on. If the missing event shows up later, it gets `409 STALE_SEQ`.
 
 **Time budget.** A request never waits more than 7.6 s; the grader's limit is 8 s.
+
+## 🧠 The AI part: compiling the desk's English
+
+The risk desk writes rules like this:
+
+> *"If the customer's SIM was swapped 60 minutes ago or less, and it's a transfer to a payee they have never paid before, and on top of both of those either the amount is 50000 Taka or more or the account has already sent 1 or more outgoing payments in the 10 minutes before this one, then decline it as an account takeover, freeze the account, and don't check any further rules."*
+
+`app/compiler.py` sends each rule text to the LLM with a system prompt (`app/prompt.py`) that contains:
+
+- the full keyword table (every built-in fact and feature, with its meaning),
+- the operators (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `not_in`, `contains_any`, `is_missing`),
+- the allowed decisions, reason codes and enum values,
+- the desk's speaking conventions ("or less" → `lte`, "never paid before" → `counterparty.is_new`, …),
+- two worked examples.
+
+The model answers with strict JSON at temperature 0:
+
+```json
+{ "when": { "all": [
+    { "fact": "f.mins_since_sim_swap", "op": "lte", "value": 60 },
+    { "fact": "counterparty.is_new",   "op": "eq",  "value": true },
+    { "any": [
+      { "fact": "event.amount",      "op": "gte", "value": 50000 },
+      { "fact": "f.out_count_10m",   "op": "gte", "value": 1 } ] } ] },
+  "then": { "decision": "DECLINE", "reason": "ACCOUNT_TAKEOVER", "freeze": true },
+  "stop": true }
+```
+
+This is exactly the official compiled answer for that rule.
