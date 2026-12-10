@@ -55,6 +55,11 @@ def err(status, code):
     return JSONResponse(status_code=status, content={"error": code})
 
 
+@app.on_event("startup")
+async def _startup():
+    asyncio.ensure_future(compiler.warm_up())
+
+
 @app.api_route("/health", methods=["GET", "HEAD"])
 async def health():
     return {"status": "ok"}

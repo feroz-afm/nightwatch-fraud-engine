@@ -167,7 +167,7 @@ async def _attempt(text, models=None):
     return _normalise(_extract_json(raw))
 
 
-HEDGE_AFTER = float(os.environ.get("HEDGE_AFTER", "4.5"))
+HEDGE_AFTER = float(os.environ.get("HEDGE_AFTER", "2.5"))
 
 
 async def _compile_text_uncached(text, deadline):
@@ -306,3 +306,13 @@ async def compile_ruleset(ruleset):
     except Exception:
         _prewarmed.pop(sig, None)
         raise
+
+
+async def warm_up():
+    """Open the HTTPS connection to the LLM at start-up so the first ruleset is not slowed by it."""
+    try:
+        if _provider() == "gemini":
+            await _http().get("https://generativelanguage.googleapis.com/v1beta/models",
+                              headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()})
+    except Exception:
+        pass
