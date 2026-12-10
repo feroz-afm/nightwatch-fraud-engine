@@ -324,3 +324,23 @@ More detail: [docs/TESTING.md](docs/TESTING.md).
 - **Start command:** `python run.py` (reads `$PORT`; also in `Procfile` and `Dockerfile`)
 - **Secret:** `GEMINI_API_KEY` set as a Render environment variable
 - **Always awake:** an [UptimeRobot](https://uptimerobot.com) monitor pings `/health` every 5 minutes for the whole 48-hour evaluation window, so the free instance never sleeps
+
+## 👥 Team
+
+**Team Epoch Zero** · Pundra University of Science & Technology
+
+<table>
+  <tr>
+    <td align="center" width="200">
+      <img src="docs/team/md-feroz-ahmed.jpg" width="140" alt="Md Feroz Ahmed"/><br/>
+      <b>Md Feroz Ahmed</b><br/>
+      Team Leader<br/>
+      <a href="https://github.com/feroz-afm">@feroz-afm</a>
+    </td>
+    <td align="center" width="200">
+      <img src="docs/team/md-naim-babu.jpg" width="140" alt="Md. Naim Babu"/><br/>
+      <b>Md. Naim Babu</b><br/>
+      Team Member
+    </td>
+  </tr>
+</table>
