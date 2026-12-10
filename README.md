@@ -192,3 +192,17 @@ Default Gemini model order: `gemini-2.5-flash-lite`, `gemini-flash-lite-latest`,
 ```
 
 **Missing facts follow the language exactly:** every operator except `is_missing` is false on a missing fact, and booleans are never treated as numbers.
+
+## ⚙️ Rule engine
+
+`app/rules.py`:
+
+1. Rules run by `priority`, ties broken by `id`.
+2. Disabled rules are skipped.
+3. A matching rule with `stop: true` ends evaluation.
+4. When several rules match, the **strictest decision wins** (`DECLINE` > `HOLD` > `APPROVE`). `reason_codes` follow evaluation order, without duplicates, and `NONE` is dropped unless nothing else is left.
+5. `freeze` happens only when the final decision is `DECLINE` and a matching DECLINE rule asks for it.
+6. `facts` reports every built-in fact and feature that an enabled rule reads (`null` when missing).
+7. If nothing matches, the ruleset's `default` decision is used.
+
+> **Assumption:** the specification does not say how several matching non-stop rules combine. We chose "strictest decision wins", the safe choice for a bank.
