@@ -225,3 +225,19 @@ apply                    → APPROVE debits · HOLD reserves the amount · DECLI
 - **`ANALYST_VERDICT`**
   - `FRAUD` releases the hold (the money goes back) and marks the payee as a **confirmed fraudster** for every later transfer.
   - `LEGIT` captures the hold (the money leaves) and credits the receiver when it is INTERNAL.
+
+## 🚦 Validation and errors
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `MALFORMED_JSON` | The body is not a JSON object |
+| 400 | `MISSING_FIELD` | A required field of that event type is missing |
+| 400 | `INVALID_FIELD` | Wrong type, bad timestamp (`+06:00` required), bad enum, negative amount, … |
+| 400 | `UNKNOWN_TYPE` | Event type not in the specification |
+| 400 | `UNKNOWN_SESSION` | An event for a night that never started |
+| 400 | `UNKNOWN_ACCOUNT` | An account that is not in the night's config |
+| 409 | `PAYLOAD_MISMATCH` | Same `seq`, different payload |
+| 409 | `STALE_SEQ` | The `seq` was already given up after its gap timeout |
+| 422 | — | A ruleset could not be compiled in time |
+
+Validation lives in `app/validate.py`, with one field table per event type.
