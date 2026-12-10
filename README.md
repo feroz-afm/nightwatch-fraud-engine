@@ -206,3 +206,22 @@ Default Gemini model order: `gemini-2.5-flash-lite`, `gemini-flash-lite-latest`,
 7. If nothing matches, the ruleset's `default` decision is used.
 
 > **Assumption:** the specification does not say how several matching non-stop rules combine. We chose "strictest decision wins", the safe choice for a bank.
+
+## 💰 Ledger, holds and analyst verdicts
+
+For every money-out event (`TRANSFER`, `MFS_CASHOUT`, `CARD_TXN`, `BILL_PAY`) the steps are:
+
+```
+frozen account?          → DECLINE ACCOUNT_FROZEN
+not enough available?    → DECLINE INSUFFICIENT_FUNDS
+rule engine              → APPROVE / HOLD / DECLINE (+ freeze)
+HOLD over the hour limit → APPROVE (hold_capacity_per_hour, Dhaka clock hour)
+freeze                   → the account is frozen for the rest of the night
+apply                    → APPROVE debits · HOLD reserves the amount · DECLINE changes nothing
+```
+
+- **Money in** (`SALARY_CREDIT`, `REMITTANCE_IN`) credits the account and is approved.
+- **INTERNAL** transfers that go through credit the receiving account in the same bank.
+- **`ANALYST_VERDICT`**
+  - `FRAUD` releases the hold (the money goes back) and marks the payee as a **confirmed fraudster** for every later transfer.
+  - `LEGIT` captures the hold (the money leaves) and credits the receiver when it is INTERNAL.
