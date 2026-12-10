@@ -334,26 +334,30 @@ More detail: [docs/TESTING.md](docs/TESTING.md).
     <td align="center" width="200">
       <img src="docs/team/md-feroz-ahmed.jpg" width="140" alt="Md Feroz Ahmed"/><br/>
       <b>Md Feroz Ahmed</b><br/>
-      Team Leader<br/>
+      Team Leader · Lead Developer<br/>
+      <sub>Server architecture, LLM rule compiler, deployment, testing</sub><br/>
       <sub>Pundra University</sub><br/>
       <a href="https://github.com/feroz-afm">@feroz-afm</a>
     </td>
     <td align="center" width="200">
       <img src="docs/team/md-naim-babu.jpg" width="140" alt="Md. Naim Babu"/><br/>
       <b>Md. Naim Babu</b><br/>
-      Team Member<br/>
+      Backend Developer<br/>
+      <sub>API, validation, ledger, holds and verdicts</sub><br/>
       <sub>Pundra University</sub>
     </td>
     <td align="center" width="200">
       <img src="docs/team/md-toufic-hasan.jpg" width="140" alt="Md Toufic Hasan"/><br/>
       <b>Md Toufic Hasan</b><br/>
-      Team Member<br/>
+      Video &amp; Presentation<br/>
+      <sub>Explanation video and presentation</sub><br/>
       <sub>Pundra University</sub>
     </td>
     <td align="center" width="200">
       <img src="docs/team/md-rakibul-hasan.jpg" width="140" alt="Md. Rakibul Hasan"/><br/>
       <b>Md. Rakibul Hasan</b><br/>
-      Team Member<br/>
+      Feature Engineer<br/>
+      <sub>Facts and the 51 features</sub><br/>
       <sub>East West University</sub>
     </td>
   </tr>
