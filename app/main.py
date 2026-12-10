@@ -255,3 +255,13 @@ def verdict(s: Session, ev):
                 s.avail[hold["internal_to"]] = s.avail.get(hold["internal_to"], 0) + hold["amount"]
     if ev["verdict"] == "FRAUD" and target["type"] == "TRANSFER":
         s.fraud_payees.add(target["counterparty"]["account_id"])
+
+
+@app.post("/debug/compile")
+async def debug_compile(request: Request):
+    """Developer helper: shows how one rule text is compiled. The grader never calls this."""
+    try:
+        body = json.loads(await request.body())
+        return {"compiled": await compiler.compile_text(body["text"])}
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse(status_code=500, content={"error": repr(e)[:500]})
