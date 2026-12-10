@@ -362,8 +362,9 @@ More detail: [docs/TESTING.md](docs/TESTING.md).
 ## 🤖 AI tools used
 
 - **Rule compilation at runtime:** the Google Gemini API (OpenAI or Anthropic can be chosen by environment variable instead).
+- **AI assistants used while building:** Claude (Anthropic), ChatGPT (OpenAI) and Gemini (Google) helped with writing, testing and documenting the code, as allowed by the rulebook (section 4.1).
 
-##  Credits
+## 🙏 Credits
 
 Open-source libraries: [FastAPI](https://fastapi.tiangolo.com), [Uvicorn](https://www.uvicorn.org), [httpx](https://www.python-httpx.org) (see `requirements.txt`).
 
