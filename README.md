@@ -2,6 +2,8 @@
 
 Mission 01 (online preliminary) of the **Byte City AI Hackathon, RUET CSE Fest 2K27**.
 
+**Team: Epoch Zero**
+
 One HTTP service that receives the events of many simulated banking nights, keeps each night's bank state, turns the risk desk's **spoken-English fraud rules** into exact rules with an LLM, and returns the one correct decision for every event.
 
 | Method | Path | What it does |
