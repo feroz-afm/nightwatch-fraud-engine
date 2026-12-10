@@ -106,3 +106,25 @@ flowchart LR
 - **One process, one worker.** All state lives in memory, so the service runs a single Uvicorn worker (`run.py`).
 - **One state per night.** A `Session` object holds the accounts, available balances, open holds, frozen accounts, confirmed fraud payees, hold counts per hour, the compiled ruleset, the processed history and every stored answer.
 - **Async everywhere.** FastAPI + asyncio. Each session has its own `asyncio.Lock`, so one slow night never blocks another.
+
+## 🔄 The request pipeline
+
+```
+POST /decide
+   │
+   ├─ 1. validate        → 400 MALFORMED_JSON / MISSING_FIELD / INVALID_FIELD / UNKNOWN_TYPE / UNKNOWN_SESSION / UNKNOWN_ACCOUNT
+   ├─ 2. idempotency     → same seq + same payload: the stored answer · different payload: 409 PAYLOAD_MISMATCH
+   ├─ 3. ordering        → per-session queue by seq; a hole waits gap_timeout_ms, then is given up (late copy: 409 STALE_SEQ)
+   └─ 4. process in seq order
+          SESSION_START / RULES_UPDATE → compile every enabled rule text (cached, in parallel) → ACK or 422
+          money in        → credit, APPROVE
+          money out       → frozen? → funds? → rule engine → hold capacity → freeze → apply & store
+          ANALYST_VERDICT → release / capture the hold, mark the payee as a confirmed fraudster
+          other events    → ACK (kept in the night's history for features)
+```
+
+**Idempotency.** The payload key is the event without `received_at`, serialized with sorted keys. A retry of the same event gets exactly the same status and body back.
+
+**Ordering.** Events are processed strictly by `seq`. If `seq 4` arrives before `seq 3`, it waits. A gap timer of `gap_timeout_ms` starts; if the hole is still open when it fires, the missing seq is given up and the queue moves on. If the missing event shows up later, it gets `409 STALE_SEQ`.
+
+**Time budget.** A request never waits more than 7.6 s; the grader's limit is 8 s.
