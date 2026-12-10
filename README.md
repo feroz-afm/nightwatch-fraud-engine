@@ -21,3 +21,23 @@
 ---
 
 Night Watch is one HTTP service. It takes in the events of many simulated banking nights at the same time and keeps each night's bank state: balances, holds, freezes and history. It turns the risk desk's **plain-English fraud rules** into exact JSON rules with an LLM, and returns the one correct decision for every event within the 8-second limit.
+
+## 📑 Contents
+
+1. [Highlights](#-highlights)
+2. [API](#-api)
+3. [Architecture](#-architecture)
+4. [The request pipeline](#-the-request-pipeline)
+5. [The AI part: compiling the desk's English](#-the-ai-part-compiling-the-desks-english)
+6. [Making the LLM safe for a live bank](#-making-the-llm-safe-for-a-live-bank)
+7. [Facts and features](#-facts-and-features)
+8. [Rule engine](#-rule-engine)
+9. [Ledger, holds and analyst verdicts](#-ledger-holds-and-analyst-verdicts)
+10. [Validation and errors](#-validation-and-errors)
+11. [Project structure](#-project-structure)
+12. [Run locally](#-run-locally)
+13. [Configuration](#-configuration)
+14. [Tests](#-tests)
+15. [Deployment](#-deployment)
+16. [Team](#-team)
+17. [AI tools used](#-ai-tools-used)
