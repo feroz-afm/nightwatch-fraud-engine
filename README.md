@@ -85,3 +85,24 @@ Content-Type: application/json
 ```
 
 Every non-money event (`LOGIN`, `SIM_SWAP`, `DEVICE_CHANGE`, `RULES_UPDATE`, …) is answered with `ACK` and kept in the night's history, so later features can read it. Errors come back as `{"error": "<CODE>"}` with the right HTTP status.
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    G[Grader / bank events] -->|POST /decide| V[Validate]
+    V --> I[Idempotency<br/>stored answers]
+    I --> Q[Per-session<br/>ordering queue]
+    Q --> P[Process in seq order]
+    P --> L[(Night state<br/>balances · holds · freezes · history)]
+    P --> E[Rule engine]
+    E --> F[Facts & features]
+    R[RULES_UPDATE /<br/>SESSION_START] -->|English rules| C[LLM rule compiler]
+    C -->|Gemini API| LLM[(Gemini models)]
+    C -->|exact JSON rules| E
+    C <--> K[(Cache by<br/>sha256 of text)]
+```
+
+- **One process, one worker.** All state lives in memory, so the service runs a single Uvicorn worker (`run.py`).
+- **One state per night.** A `Session` object holds the accounts, available balances, open holds, frozen accounts, confirmed fraud payees, hold counts per hour, the compiled ruleset, the processed history and every stored answer.
+- **Async everywhere.** FastAPI + asyncio. Each session has its own `asyncio.Lock`, so one slow night never blocks another.
