@@ -54,3 +54,34 @@ Night Watch is one HTTP service. It takes in the events of many simulated bankin
 | 📊 | **51 features** | Every built-in fact and every feature of the keyword table: counts, sums, maxima, distinct counts and "minutes since". |
 | 🧱 | **Isolated nights** | Every `session_id` has its own state and lock, so many nights run at once without sharing anything. |
 | ✅ | **Tested** | 19 scenario tests plus a replay of Night 0, both locally and against the live service. |
+
+## 🔌 API
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` / `HEAD` | `/health` | `{"status":"ok"}` (used by the uptime monitor) |
+| `GET` / `HEAD` | `/` | `{"service":"night-watch","status":"ok"}` |
+| `POST` | `/decide` | One event in, one decision out |
+| `GET` / `POST` | `/debug/compile?text=...` | Shows how one English rule is compiled (provider, seconds, JSON) |
+
+**Example: a transfer that a rule holds**
+
+```http
+POST /decide
+Content-Type: application/json
+
+{"session_id":"S-014","seq":6,"type":"TRANSFER","ts":"2026-12-10T22:41:00+06:00",
+ "account_id":"A-113","amount":15000, "...": "..."}
+```
+
+```json
+{
+  "decision": "HOLD",
+  "reason_codes": ["ACCOUNT_TAKEOVER"],
+  "matched_rules": ["R-ATO-03"],
+  "actions": ["HOLD"],
+  "facts": {"f.mins_since_sim_swap": 12, "counterparty.is_new": true}
+}
+```
+
+Every non-money event (`LOGIN`, `SIM_SWAP`, `DEVICE_CHANGE`, `RULES_UPDATE`, …) is answered with `ACK` and kept in the night's history, so later features can read it. Errors come back as `{"error": "<CODE>"}` with the right HTTP status.
