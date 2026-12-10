@@ -64,7 +64,7 @@ def _check(r):
 
 def gemini_models():
     return [m.strip() for m in os.environ.get(
-        "LLM_MODEL", "gemini-2.5-flash,gemini-2.0-flash,gemini-flash-latest,gemini-2.5-flash-lite,gemini-flash-lite-latest"
+        "LLM_MODEL", "gemini-2.5-flash-lite,gemini-flash-lite-latest,gemini-2.0-flash,gemini-2.5-flash,gemini-flash-latest"
     ).split(",") if m.strip()]
 
 
@@ -86,6 +86,7 @@ async def _call_llm(rule_text, user=None, models=None):
         models = models or gemini_models()
         key = os.environ["GEMINI_API_KEY"].strip()
         last = None
+        errors = []
         for model in models:
             if model in _gemini_down and time.monotonic() - _gemini_down[model] < 60:
                 continue
@@ -106,14 +107,15 @@ async def _call_llm(rule_text, user=None, models=None):
                 r = await (c.post(url, headers=hdr, json=body) if hdr else c.post(url, params={"key": key}, json=body))
             if r.status_code in (404, 429, 500, 503):  # busy, rate-limited or unknown model: try the next one
                 _gemini_down[model] = time.monotonic()
-                last = f"{model}: HTTP {r.status_code} {r.text[:200]}"
+                last = f"{model}: HTTP {r.status_code} {r.text[:160]}"
+                errors.append(last)
                 continue
             _check(r)
             data = r.json()
             parts = data["candidates"][0]["content"]["parts"]
             return "".join(p.get("text", "") for p in parts if not p.get("thought"))
         _gemini_down.clear()
-        raise LLMError("all Gemini models failed: " + str(last))
+        raise LLMError("all Gemini models failed: " + " | ".join(errors or [str(last)]))
     if prov == "openai":
         model = os.environ.get("LLM_MODEL", "gpt-4.1-mini")
         r = await c.post("https://api.openai.com/v1/chat/completions",
@@ -165,7 +167,7 @@ async def _attempt(text, models=None):
     return _normalise(_extract_json(raw))
 
 
-HEDGE_AFTER = float(os.environ.get("HEDGE_AFTER", "3.0"))
+HEDGE_AFTER = float(os.environ.get("HEDGE_AFTER", "4.5"))
 
 
 async def _compile_text_uncached(text, deadline):
@@ -202,6 +204,7 @@ async def _compile_text_uncached(text, deadline):
                 p.cancel()
         except Exception as e:  # noqa: BLE001
             last = e
+        await asyncio.sleep(0.4)  # do not hammer a rate-limited API
     raise RuntimeError(f"compile failed: {last!r}")
 
 
@@ -266,9 +269,9 @@ async def _compile_ruleset(ruleset):
     deadline = time.monotonic() + COMPILE_TIMEOUT
     todo = list(dict.fromkeys(r["text"] for r in enabled
                               if _key(r["text"]) not in _cache and _key(r["text"]) not in _inflight))
-    if len(todo) > 1 and os.environ.get("BATCH_COMPILE", "0") == "1":
+    if len(todo) > 1 and os.environ.get("BATCH_COMPILE", "1") == "1":
         try:
-            await _compile_batch(todo, time.monotonic() + min(COMPILE_TIMEOUT, 12.0))
+            await _compile_batch(todo, time.monotonic() + min(COMPILE_TIMEOUT, 5.0))
         except Exception:
             pass  # fall back to one request per text below
     compiled = await asyncio.gather(*[compile_text(r["text"], deadline) for r in enabled])
