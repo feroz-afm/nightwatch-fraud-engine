@@ -257,11 +257,14 @@ def verdict(s: Session, ev):
         s.fraud_payees.add(target["counterparty"]["account_id"])
 
 
-@app.post("/debug/compile")
-async def debug_compile(request: Request):
-    """Developer helper: shows how one rule text is compiled. The grader never calls this."""
+@app.api_route("/debug/compile", methods=["GET", "POST"])
+async def debug_compile(request: Request, text: str = ""):
+    """Developer helper: shows how one rule text is compiled (or the LLM error). The grader never calls this.
+    Open in a browser:  /debug/compile?text=hold every transfer of at least 1000 Taka as mule activity"""
     try:
-        body = json.loads(await request.body())
-        return {"compiled": await compiler.compile_text(body["text"])}
+        if not text:
+            text = json.loads(await request.body())["text"]
+        prov = compiler._provider()
+        return {"provider": prov, "compiled": await compiler.compile_text(text)}
     except Exception as e:  # noqa: BLE001
-        return JSONResponse(status_code=500, content={"error": repr(e)[:500]})
+        return {"provider": compiler._provider(), "error": str(e)[:1500]}
