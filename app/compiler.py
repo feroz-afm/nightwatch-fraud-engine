@@ -30,6 +30,7 @@ except Exception:
     _cache = {}
 
 _client = None
+_gemini_down = {}
 
 
 def _http():
@@ -76,27 +77,39 @@ async def _call_llm(rule_text, user=None):
         user = "Text: " + json.dumps(rule_text, ensure_ascii=False) + "\nAnswer:"
     c = _http()
     if prov == "gemini":
-        model = os.environ.get("LLM_MODEL", "gemini-flash-latest")
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        gen = {"temperature": 0, "responseMimeType": "application/json"}
-        body = {
-            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-            "contents": [{"role": "user", "parts": [{"text": user}]}],
-            "generationConfig": dict(gen, thinkingConfig={"thinkingBudget": 0}),
-        }
+        models = [m.strip() for m in os.environ.get(
+            "LLM_MODEL", "gemini-flash-latest,gemini-2.5-flash,gemini-flash-lite-latest,gemini-2.5-flash-lite,gemini-2.0-flash"
+        ).split(",") if m.strip()]
         key = os.environ["GEMINI_API_KEY"].strip()
-        hdr = {"x-goog-api-key": key}
-        r = await c.post(url, headers=hdr, json=body)
-        if r.status_code in (401, 403):  # some key formats are only accepted as a query parameter
-            r = await c.post(url, params={"key": key}, json=body)
-            hdr = None
-        if r.status_code == 400:  # model does not accept a thinking budget: ask again without it
-            body["generationConfig"] = gen
-            r = await (c.post(url, headers=hdr, json=body) if hdr else c.post(url, params={"key": key}, json=body))
-        _check(r)
-        data = r.json()
-        parts = data["candidates"][0]["content"]["parts"]
-        return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        last = None
+        for model in models:
+            if model in _gemini_down and time.monotonic() - _gemini_down[model] < 60:
+                continue
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            gen = {"temperature": 0, "responseMimeType": "application/json"}
+            body = {
+                "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+                "contents": [{"role": "user", "parts": [{"text": user}]}],
+                "generationConfig": dict(gen, thinkingConfig={"thinkingBudget": 0}),
+            }
+            hdr = {"x-goog-api-key": key}
+            r = await c.post(url, headers=hdr, json=body)
+            if r.status_code in (401, 403):  # some key formats are only accepted as a query parameter
+                r = await c.post(url, params={"key": key}, json=body)
+                hdr = None
+            if r.status_code == 400:  # model does not accept a thinking budget: ask again without it
+                body["generationConfig"] = gen
+                r = await (c.post(url, headers=hdr, json=body) if hdr else c.post(url, params={"key": key}, json=body))
+            if r.status_code in (404, 429, 500, 503):  # busy, rate-limited or unknown model: try the next one
+                _gemini_down[model] = time.monotonic()
+                last = f"{model}: HTTP {r.status_code} {r.text[:200]}"
+                continue
+            _check(r)
+            data = r.json()
+            parts = data["candidates"][0]["content"]["parts"]
+            return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        _gemini_down.clear()
+        raise LLMError("all Gemini models failed: " + str(last))
     if prov == "openai":
         model = os.environ.get("LLM_MODEL", "gpt-4.1-mini")
         r = await c.post("https://api.openai.com/v1/chat/completions",
