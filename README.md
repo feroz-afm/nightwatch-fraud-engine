@@ -283,3 +283,18 @@ Or with Docker:
 docker build -t nightwatch .
 docker run -p 8000:8000 -e GEMINI_API_KEY=... nightwatch
 ```
+
+## 🔧 Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | — | Key of the LLM used to compile rules (one is enough) |
+| `LLM_PROVIDER` | whichever key is set | `gemini`, `openai` or `anthropic` |
+| `LLM_MODEL` | see [above](#-making-the-llm-safe-for-a-live-bank) | Model name; for Gemini a comma-separated list tried in order |
+| `HEDGE_AFTER` | `2.5` | Seconds before a second model is asked in parallel |
+| `BATCH_COMPILE` | `1` | Compile a whole ruleset in one request (`0` = one request per rule) |
+| `COMPILE_TIMEOUT` | `25` | Background limit for one ruleset; requests still answer within ~7 s |
+| `COMPILE_CACHE` | `compile_cache.json` | File for the compile cache |
+| `PORT` | `8000` | Port to listen on |
+
+The API key is only ever read from the environment. It is never in the code or in this repository.
