@@ -52,6 +52,15 @@ def _provider():
     return "none"
 
 
+class LLMError(RuntimeError):
+    pass
+
+
+def _check(r):
+    if r.status_code >= 400:
+        raise LLMError(f"LLM HTTP {r.status_code}: {r.text[:400]}")
+
+
 def _extract_json(text):
     text = text.strip()
     text = re.sub(r"^```(?:json)?", "", text).strip()
@@ -74,33 +83,34 @@ async def _call_llm(rule_text):
             "contents": [{"role": "user", "parts": [{"text": user}]}],
             "generationConfig": dict(gen, thinkingConfig={"thinkingBudget": 0}),
         }
-        r = await c.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body)
+        hdr = {"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()}
+        r = await c.post(url, headers=hdr, json=body)
         if r.status_code == 400:  # model does not accept a thinking budget: ask again without it
             body["generationConfig"] = gen
-            r = await c.post(url, params={"key": os.environ["GEMINI_API_KEY"]}, json=body)
-        r.raise_for_status()
+            r = await c.post(url, headers=hdr, json=body)
+        _check(r)
         data = r.json()
         parts = data["candidates"][0]["content"]["parts"]
         return "".join(p.get("text", "") for p in parts if not p.get("thought"))
     if prov == "openai":
         model = os.environ.get("LLM_MODEL", "gpt-4.1-mini")
         r = await c.post("https://api.openai.com/v1/chat/completions",
-                         headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
+                         headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"].strip()},
                          json={"model": model, "temperature": 0,
                                "response_format": {"type": "json_object"},
                                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                                             {"role": "user", "content": user}]})
-        r.raise_for_status()
+        _check(r)
         return r.json()["choices"][0]["message"]["content"]
     if prov == "anthropic":
         model = os.environ.get("LLM_MODEL", "claude-sonnet-5-5")
         r = await c.post("https://api.anthropic.com/v1/messages",
-                         headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"],
+                         headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"].strip(),
                                   "anthropic-version": "2023-06-01"},
                          json={"model": model, "max_tokens": 1500, "temperature": 0,
                                "system": SYSTEM_PROMPT,
                                "messages": [{"role": "user", "content": user}]})
-        r.raise_for_status()
+        _check(r)
         return "".join(b.get("text", "") for b in r.json()["content"])
     raise RuntimeError("no LLM configured")
 
