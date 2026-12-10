@@ -70,9 +70,10 @@ def _extract_json(text):
     return json.loads(text[start:end + 1])
 
 
-async def _call_llm(rule_text):
+async def _call_llm(rule_text, user=None):
     prov = _provider()
-    user = "Text: " + json.dumps(rule_text, ensure_ascii=False) + "\nAnswer:"
+    if user is None:
+        user = "Text: " + json.dumps(rule_text, ensure_ascii=False) + "\nAnswer:"
     c = _http()
     if prov == "gemini":
         model = os.environ.get("LLM_MODEL", "gemini-flash-latest")
@@ -83,11 +84,15 @@ async def _call_llm(rule_text):
             "contents": [{"role": "user", "parts": [{"text": user}]}],
             "generationConfig": dict(gen, thinkingConfig={"thinkingBudget": 0}),
         }
-        hdr = {"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()}
+        key = os.environ["GEMINI_API_KEY"].strip()
+        hdr = {"x-goog-api-key": key}
         r = await c.post(url, headers=hdr, json=body)
+        if r.status_code in (401, 403):  # some key formats are only accepted as a query parameter
+            r = await c.post(url, params={"key": key}, json=body)
+            hdr = None
         if r.status_code == 400:  # model does not accept a thinking budget: ask again without it
             body["generationConfig"] = gen
-            r = await c.post(url, headers=hdr, json=body)
+            r = await (c.post(url, headers=hdr, json=body) if hdr else c.post(url, params={"key": key}, json=body))
         _check(r)
         data = r.json()
         parts = data["candidates"][0]["content"]["parts"]
@@ -107,7 +112,7 @@ async def _call_llm(rule_text):
         r = await c.post("https://api.anthropic.com/v1/messages",
                          headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"].strip(),
                                   "anthropic-version": "2023-06-01"},
-                         json={"model": model, "max_tokens": 1500, "temperature": 0,
+                         json={"model": model, "max_tokens": 6000, "temperature": 0,
                                "system": SYSTEM_PROMPT,
                                "messages": [{"role": "user", "content": user}]})
         _check(r)
@@ -176,23 +181,48 @@ async def compile_text(text, deadline=None):
     return res
 
 
+_prewarmed = {}
+
+
 def prewarm(ruleset):
-    """Start compiling a ruleset's texts as soon as it arrives (before its turn)."""
+    """Start compiling a ruleset as soon as it arrives (before its turn in the queue)."""
     try:
-        for r in ruleset.get("rules", []):
-            if r.get("enabled") and isinstance(r.get("text"), str):
-                k = _key(r["text"])
-                if k not in _cache and k not in _inflight:
-                    _inflight[k] = asyncio.ensure_future(
-                        _compile_text_uncached(r["text"], time.monotonic() + COMPILE_TIMEOUT))
+        sig = json.dumps(ruleset, sort_keys=True)
+        if sig not in _prewarmed:
+            _prewarmed[sig] = asyncio.ensure_future(_compile_ruleset(ruleset))
+            _prewarmed[sig].add_done_callback(lambda f: f.exception() if not f.cancelled() else None)
     except Exception:
         pass
 
 
-async def compile_ruleset(ruleset):
+async def _compile_batch(texts, deadline):
+    """One LLM request for several texts (saves rate limit). Fills the cache."""
+    user = ("Translate each of these rule texts separately, following all the instructions. Return ONLY "
+            '{"rules": [<answer for text 1>, <answer for text 2>, ...]} in the same order.\n\n' +
+            "\n\n".join(f"Text {i + 1}: " + json.dumps(t, ensure_ascii=False) for i, t in enumerate(texts)))
+    remaining = deadline - time.monotonic()
+    raw = await asyncio.wait_for(_call_llm(None, user=user), timeout=max(0.5, remaining))
+    obj = _extract_json(raw)
+    arr = obj.get("rules") if isinstance(obj, dict) else None
+    if not isinstance(arr, list) or len(arr) != len(texts):
+        raise RuntimeError("batch answer has the wrong shape")
+    out = [_normalise(a) for a in arr]
+    for t, c in zip(texts, out):
+        _cache[_key(t)] = c
+    _save()
+
+
+async def _compile_ruleset(ruleset):
     """Returns the compiled ruleset or raises."""
     enabled = [r for r in ruleset["rules"] if r.get("enabled")]
     deadline = time.monotonic() + COMPILE_TIMEOUT
+    todo = list(dict.fromkeys(r["text"] for r in enabled
+                              if _key(r["text"]) not in _cache and _key(r["text"]) not in _inflight))
+    if len(todo) > 1 and os.environ.get("BATCH_COMPILE", "1") == "1":
+        try:
+            await _compile_batch(todo, time.monotonic() + min(COMPILE_TIMEOUT, 4.5))
+        except Exception:
+            pass  # fall back to one request per text below
     compiled = await asyncio.gather(*[compile_text(r["text"], deadline) for r in enabled])
     by_id = {}
     for r, c in zip(enabled, compiled):
@@ -211,3 +241,17 @@ async def compile_ruleset(ruleset):
 def seed(text, compiled):
     """Put a known translation in the cache (used by tests)."""
     _cache[_key(text)] = _normalise(compiled)
+
+
+async def compile_ruleset(ruleset):
+    """Compiled ruleset (re-uses the compile that started when the ruleset arrived)."""
+    sig = json.dumps(ruleset, sort_keys=True)
+    fut = _prewarmed.get(sig)
+    if fut is None:
+        fut = asyncio.ensure_future(_compile_ruleset(ruleset))
+        _prewarmed[sig] = fut
+    try:
+        return await asyncio.shield(fut)
+    except Exception:
+        _prewarmed.pop(sig, None)
+        raise
