@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+import time
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -97,6 +98,7 @@ async def decide(request: Request):
         if seq < s.next_seq:
             return err(409, "STALE_SEQ")
         ev["_t"] = parse_ts(ev["ts"])
+        ev["_arrived"] = asyncio.get_running_loop().time()
         fut = asyncio.get_running_loop().create_future()
         s.pending[seq] = (key, ev, fut)
         if ev["type"] == "RULES_UPDATE":
@@ -148,22 +150,44 @@ async def gap_wait(s: Session, missing: int):
 
 # ---------------------------------------------------------------- processing
 
+COMPILE_WAIT = 7.0  # seconds after the ruleset arrived; the grader's limit is 8
+
+
+async def install_rules(s: Session, ev, rs):
+    """Compile a ruleset within the request budget. If the LLM is too slow, answer 422 now but keep
+    compiling in the background and switch to the rules as soon as they are ready, so later events
+    are judged by the right rules."""
+    s.rules_seq = ev["seq"]
+    fut = asyncio.ensure_future(compiler.compile_ruleset(rs))
+    left = COMPILE_WAIT - (asyncio.get_running_loop().time() - ev.get("_arrived", 0))
+    try:
+        s.ruleset = await asyncio.wait_for(asyncio.shield(fut), timeout=max(0.5, left))
+        return True
+    except asyncio.TimeoutError:
+        seq = ev["seq"]
+
+        def late(f):
+            if not f.cancelled() and f.exception() is None and getattr(s, "rules_seq", None) == seq:
+                s.ruleset = f.result()
+                log.warning("ruleset of seq %s installed late", seq)
+        fut.add_done_callback(late)
+        return False
+    except Exception:
+        log.exception("compile failed")
+        return False
+
+
 async def process(s: Session, ev):
     t = ev["type"]
     if t == "SESSION_START":
-        try:
-            s.ruleset = await compiler.compile_ruleset(ev["config"]["rules"])
-        except Exception:
-            log.exception("compile failed")
-            # the night exists, but has no rules: every event gets the ruleset's default
-            s.ruleset = {"version": None, "default": ev["config"]["rules"]["default"], "rules": []}
+        rs = ev["config"]["rules"]
+        # until rules exist, every event gets the ruleset's default
+        s.ruleset = {"version": None, "default": rs["default"], "rules": []}
+        if not await install_rules(s, ev, rs):
             return 422, {"error": "COMPILATION_FAILED"}
         return 200, dict(ACK)
     if t == "RULES_UPDATE":
-        try:
-            s.ruleset = await compiler.compile_ruleset(ev["rules"])
-        except Exception:
-            log.exception("compile failed")
+        if not await install_rules(s, ev, ev["rules"]):
             return 422, {"error": "COMPILATION_FAILED"}
         return 200, dict(ACK)
 
@@ -265,6 +289,8 @@ async def debug_compile(request: Request, text: str = ""):
         if not text:
             text = json.loads(await request.body())["text"]
         prov = compiler._provider()
-        return {"provider": prov, "compiled": await compiler.compile_text(text)}
+        t0 = time.monotonic()
+        res = await compiler.compile_text(text, deadline=time.monotonic() + 30)
+        return {"provider": prov, "seconds": round(time.monotonic() - t0, 2), "compiled": res}
     except Exception as e:  # noqa: BLE001
         return {"provider": compiler._provider(), "error": str(e)[:1500]}

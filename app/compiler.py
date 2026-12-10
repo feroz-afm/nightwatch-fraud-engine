@@ -19,7 +19,7 @@ from .prompt import SYSTEM_PROMPT
 from .rules import check_compiled
 
 CACHE_FILE = os.environ.get("COMPILE_CACHE", "compile_cache.json")
-COMPILE_TIMEOUT = float(os.environ.get("COMPILE_TIMEOUT", "6.0"))
+COMPILE_TIMEOUT = float(os.environ.get("COMPILE_TIMEOUT", "25.0"))  # background limit; requests wait at most ~7 s
 
 _cache = {}
 _inflight = {}
@@ -78,7 +78,7 @@ async def _call_llm(rule_text, user=None):
     c = _http()
     if prov == "gemini":
         models = [m.strip() for m in os.environ.get(
-            "LLM_MODEL", "gemini-flash-latest,gemini-2.5-flash,gemini-flash-lite-latest,gemini-2.5-flash-lite,gemini-2.0-flash"
+            "LLM_MODEL", "gemini-2.5-flash,gemini-2.0-flash,gemini-flash-latest,gemini-2.5-flash-lite,gemini-flash-lite-latest"
         ).split(",") if m.strip()]
         key = os.environ["GEMINI_API_KEY"].strip()
         last = None
@@ -233,7 +233,7 @@ async def _compile_ruleset(ruleset):
                               if _key(r["text"]) not in _cache and _key(r["text"]) not in _inflight))
     if len(todo) > 1 and os.environ.get("BATCH_COMPILE", "1") == "1":
         try:
-            await _compile_batch(todo, time.monotonic() + min(COMPILE_TIMEOUT, 4.5))
+            await _compile_batch(todo, time.monotonic() + min(COMPILE_TIMEOUT, 12.0))
         except Exception:
             pass  # fall back to one request per text below
     compiled = await asyncio.gather(*[compile_text(r["text"], deadline) for r in enabled])
