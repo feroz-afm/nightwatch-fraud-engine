@@ -79,12 +79,12 @@ Content-Type: application/json
   "decision": "HOLD",
   "reason_codes": ["ACCOUNT_TAKEOVER"],
   "matched_rules": ["R-ATO-03"],
-  "actions": ["HOLD"],
+  "actions": [],
   "facts": {"f.mins_since_sim_swap": 12, "counterparty.is_new": true}
 }
 ```
 
-Every non-money event (`LOGIN`, `SIM_SWAP`, `DEVICE_CHANGE`, `RULES_UPDATE`, …) is answered with `ACK` and kept in the night's history, so later features can read it. Errors come back as `{"error": "<CODE>"}` with the right HTTP status.
+Every non-money event (`LOGIN`, `SIM_SWAP`, `DEVICE_CHANGE`, `RULES_UPDATE`, …) is answered with `ACK` and kept in the night's history, so later features can read it. A DECLINE that freezes the account carries `"actions": [{"type": "FREEZE", "account_id": "..."}]`. Errors come back as `{"error": "<CODE>"}` with the right HTTP status.
 
 ## 🏗️ Architecture
 
@@ -238,7 +238,7 @@ apply                    → APPROVE debits · HOLD reserves the amount · DECLI
 | 400 | `UNKNOWN_ACCOUNT` | An account that is not in the night's config |
 | 409 | `PAYLOAD_MISMATCH` | Same `seq`, different payload |
 | 409 | `STALE_SEQ` | The `seq` was already given up after its gap timeout |
-| 422 | — | A ruleset could not be compiled in time |
+| 422 | `COMPILATION_FAILED` | A ruleset could not be compiled in time (it is still installed in the background when ready) |
 
 Validation lives in `app/validate.py`, with one field table per event type.
 
