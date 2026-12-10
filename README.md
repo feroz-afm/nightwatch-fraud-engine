@@ -44,7 +44,7 @@ Every `session_id` has its own state and its own lock; nights never share anythi
 ```bash
 pip install -r requirements.txt
 export GEMINI_API_KEY=...        # or OPENAI_API_KEY / ANTHROPIC_API_KEY
-uvicorn app.main:app --port 8000 --workers 1
+python run.py            # listens on $PORT (default 8000)
 ```
 
 Environment variables:
@@ -65,7 +65,7 @@ python -m tests.test_scenarios                                   # ledger, holds
 ```
 
 ## Deploy (Railway / Render / Koyeb)
-Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1` (also in `Procfile` and `Dockerfile`). Set one LLM key as an environment variable. Keep the service awake for the whole 48-hour evaluation window (a pinger on `/health` every 5 minutes if the host sleeps).
+Start command: `python run.py` (reads `$PORT`; also in `Procfile` and `Dockerfile`). Set one LLM key as an environment variable. Keep the service awake for the whole 48-hour evaluation window (a pinger on `/health` every 5 minutes if the host sleeps).
 
 ## Tech stack
 Python 3.12, FastAPI, Uvicorn, httpx, an LLM API (Gemini / OpenAI / Anthropic) for rule compilation.
