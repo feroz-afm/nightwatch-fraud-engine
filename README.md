@@ -317,3 +317,10 @@ python -m tests.replay tests/night0.json --url https://nightwatch-fraud-engine.o
 Mock tests also covered: model fallback, hedging when the first model hangs, batch compile (one request for 5 rules) and the slow-LLM path (answer at 7 s, then late install).
 
 More detail: [docs/TESTING.md](docs/TESTING.md).
+
+## 🚀 Deployment
+
+- **Host:** [Render](https://render.com) web service (Docker, free tier), at https://nightwatch-fraud-engine.onrender.com
+- **Start command:** `python run.py` (reads `$PORT`; also in `Procfile` and `Dockerfile`)
+- **Secret:** `GEMINI_API_KEY` set as a Render environment variable
+- **Always awake:** an [UptimeRobot](https://uptimerobot.com) monitor pings `/health` every 5 minutes for the whole 48-hour evaluation window, so the free instance never sleeps
