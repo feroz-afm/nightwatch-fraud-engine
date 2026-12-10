@@ -342,6 +342,11 @@ More detail: [docs/TESTING.md](docs/TESTING.md).
       <b>Md. Naim Babu</b><br/>
       Team Member
     </td>
+    <td align="center" width="200">
+      <img src="docs/team/md-toufic-hasan.jpg" width="140" alt="Md Toufic Hasan"/><br/>
+      <b>Md Toufic Hasan</b><br/>
+      Team Member
+    </td>
   </tr>
 </table>
 
